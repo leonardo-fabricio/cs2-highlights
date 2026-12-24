@@ -26,7 +26,7 @@ Com a Steam aberta e o CS2 fechado:
 .venv\Scripts\python gravar.py -t 3       # só os 3 melhores
 ```
 
-Os vídeos vão para `videos/`. O CS2 abre em modo `-insecure`, só para demos.
+Os vídeos vão para `videos/<mapa>_<data da partida>/`. O CS2 abre em modo `-insecure`, só para demos.
 O HLAE e os arquivos temporários ficam em `%LOCALAPPDATA%\cs2-highlights`.
 
 ## Versão vertical (TikTok/Shorts)

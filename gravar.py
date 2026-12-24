@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import date, datetime
 from pathlib import Path
 
 PROJETO = Path(__file__).parent
@@ -172,13 +173,58 @@ def juntar(takes: list[tuple[Path, Path]], destino: Path, fps: int) -> None:
            "-movflags", "+faststart", destino)
 
 
-def montar(dados: dict, lances: list[dict], takes: list[tuple[Path, Path]],
+def data_da_partida(demo: Path) -> date:
+    """Data em que foi jogada, lida do .dem.info; sem ele, a data do arquivo da demo."""
+    info = Path(f"{demo}.info")
+    if info.is_file():
+        # Protobuf: o campo 2 é o horário da partida, em segundos (Unix).
+        dados, i = info.read_bytes()[:64], 0
+
+        def varint() -> int:
+            nonlocal i
+            valor = desloca = 0
+            while True:
+                byte = dados[i]
+                i += 1
+                valor |= (byte & 0x7F) << desloca
+                desloca += 7
+                if byte < 0x80:
+                    return valor
+
+        try:
+            while (chave := varint()) & 7 == 0:
+                valor = varint()
+                if chave >> 3 == 2:
+                    return datetime.fromtimestamp(valor).date()
+        except (IndexError, OSError, OverflowError, ValueError):
+            pass
+    return date.fromtimestamp(demo.stat().st_mtime)
+
+
+def pasta_do_video(dados: dict, origem: str) -> Path:
+    """Ex.: videos/mirage_2026-12-05. Outra partida no mesmo mapa e dia vira _2, _3..."""
+    mapa = dados["mapa"].split("_", 1)[-1]
+    base = f"{mapa}_{data_da_partida(Path(dados['demo'])):%Y-%m-%d}"
+    n = 1
+    while True:
+        pasta = VIDEOS / (base if n == 1 else f"{base}_{n}")
+        registro = pasta / "highlights.json"
+        if not pasta.exists():
+            return pasta
+        if registro.is_file():
+            if json.loads(registro.read_text(encoding="utf-8")).get("origem") == origem:
+                return pasta
+        n += 1
+
+
+def montar(dados: dict, origem: str, lances: list[dict], takes: list[tuple[Path, Path]],
            destino: Path, fps: int) -> None:
     destino.mkdir(parents=True, exist_ok=True)
     juntar(takes, destino / "highlights.mp4", fps)
     # O vertical.py usa isto para saber em que momento do vídeo está cada kill.
     (destino / "highlights.json").write_text(
-        json.dumps({"tickrate": dados["tickrate"], "highlights": lances}), encoding="utf-8"
+        json.dumps({"origem": origem, "tickrate": dados["tickrate"], "highlights": lances}),
+        encoding="utf-8",
     )
 
 
@@ -222,8 +268,8 @@ def main() -> int:
     rodar_cs2(script, largura, altura, limite=300 + 60 * len(trechos) + 10 * segundos)
 
     print("Montando o vídeo...")
-    destino = VIDEOS / arquivo.stem
-    montar(dados, lances, achar_takes(pasta, duracoes), destino, args.fps)
+    destino = pasta_do_video(dados, arquivo.stem)
+    montar(dados, arquivo.stem, lances, achar_takes(pasta, duracoes), destino, args.fps)
     if not args.manter:
         shutil.rmtree(pasta)
     print(f"Pronto: {destino / 'highlights.mp4'}")
