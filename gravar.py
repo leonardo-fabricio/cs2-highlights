@@ -100,7 +100,8 @@ def rodar_cs2(script: Path, largura: int, altura: int, limite: float) -> None:
     # -insecure impede a entrada em servidores com VAC enquanto o HLAE está carregado.
     linha = (
         "-steam -insecure +sv_lan 1 -console -condebug -novid -afxDisableSteamStorage "
-        f"-sw -noborder -w {largura} -h {altura} +demo_ui_mode 0 +mirv_script_load {script.as_posix()}"
+        f"-sw -noborder -w {largura} -h {altura} +demo_ui_mode 0 "
+        f'+mirv_script_load "{script.as_posix()}"'  # aspas: o usuário pode ter espaço no nome
     )
     # Pasta de configuração separada: as configurações do jogador não são alteradas.
     ambiente = os.environ | {"USRLOCALCSGO": str(TRABALHO / "config")}
